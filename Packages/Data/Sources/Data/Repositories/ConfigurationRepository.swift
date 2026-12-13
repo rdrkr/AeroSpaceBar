@@ -1344,6 +1344,8 @@ public final class ConfigurationRepository: ConfigurationGateway {
     }
 }
 
+private let windowIconOrderTOMLKey = "window-icon-order"
+
 internal extension TOMLDecoder {
     /// Specialized decode method that uses the OptionalType protocol decode function.
     /// - Parameters:
@@ -1356,8 +1358,13 @@ internal extension TOMLDecoder {
         from tomlString: String,
         defaultValue: T.RequiredVariant
     ) throws -> T.RequiredVariant {
-        try T.decode(
-            from: TOMLDecoder().decode(T.OptionalVariant.self, from: TOMLTable(string: tomlString)),
+        let table = try TOMLTable(string: tomlString)
+        if let spaces = table["spaces"]?.table, spaces[windowIconOrderTOMLKey] == nil {
+            spaces[windowIconOrderTOMLKey] = ConfigurationDefaults.windowIconOrder.rawValue
+        }
+
+        return try T.decode(
+            from: TOMLDecoder().decode(T.OptionalVariant.self, from: table),
             defaultValue: defaultValue
         )
     }
