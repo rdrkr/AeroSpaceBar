@@ -61,6 +61,7 @@ final class AeroSpaceRepositoryTests: XCTestCase {
             getOptimizedPerformanceEnabledUseCase: getOptimizedPerformanceEnabledUseCase,
             getSpacesColorPropertiesUseCase: getSpacesColorPropertiesUseCase,
             getAeroSpaceVersionUseCase: getAeroSpaceVersionUseCase,
+            getWindowIconOrderUseCase: GetWindowIconOrderUseCase(configurationGateway: mockConfigGateway),
             eventMonitor: mockEventMonitor,
             cliFactory: mockCLIFactory,
             commandExecutor: mockCommandExecutor,

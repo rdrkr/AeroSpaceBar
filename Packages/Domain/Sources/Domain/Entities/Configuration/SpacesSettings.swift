@@ -67,6 +67,9 @@ public class SpacesSettings<Mode: OptionalTypeMapping>: OptionalType
     /// Valid values correspond to `SpacesAppearanceMode` enum cases.
     public let spacesAppearanceMode: Mode.StringType
 
+    /// The window icon ordering mode (raw string value).
+    public let windowIconOrder: Mode.StringType
+
     /// Global visual properties applied to all spaces.
     ///
     /// These properties serve as defaults for all spaces unless
@@ -112,6 +115,7 @@ public class SpacesSettings<Mode: OptionalTypeMapping>: OptionalType
     ///   - spacesGeometricProperties: Array of geometric properties for individual spaces
     ///   - spacesEffectProperties: Array of effect properties for individual spaces
     ///   - spacesAppearanceMode: The appearance mode for spaces display
+    ///   - windowIconOrder: The ordering mode for workspace window icons
     ///   - globalSpacesColorProperties: Global visual properties for all spaces
     ///   - globalSpacesGeometricProperties: Global geometric properties for all spaces
     ///   - globalSpacesEffectProperties: Global effect properties for all spaces
@@ -126,6 +130,7 @@ public class SpacesSettings<Mode: OptionalTypeMapping>: OptionalType
         spacesGeometricProperties: Mode.GeometricPropertiesArrayType,
         spacesEffectProperties: Mode.EffectPropertiesArrayType,
         spacesAppearanceMode: Mode.StringType,
+        windowIconOrder: Mode.StringType,
         globalSpacesColorProperties: Mode.ColorPropertiesType,
         globalSpacesGeometricProperties: Mode.GeometricPropertiesType,
         globalSpacesEffectProperties: Mode.EffectPropertiesType,
@@ -140,6 +145,7 @@ public class SpacesSettings<Mode: OptionalTypeMapping>: OptionalType
         self.spacesGeometricProperties = spacesGeometricProperties
         self.spacesEffectProperties = spacesEffectProperties
         self.spacesAppearanceMode = spacesAppearanceMode
+        self.windowIconOrder = windowIconOrder
         self.globalSpacesColorProperties = globalSpacesColorProperties
         self.globalSpacesGeometricProperties = globalSpacesGeometricProperties
         self.globalSpacesEffectProperties = globalSpacesEffectProperties
@@ -156,6 +162,7 @@ public class SpacesSettings<Mode: OptionalTypeMapping>: OptionalType
         case spacesGeometricProperties = "geometric-config"
         case spacesEffectProperties = "effect-config"
         case spacesAppearanceMode = "appearance-mode"
+        case windowIconOrder = "window-icon-order"
         case globalSpacesColorProperties = "global-visual-config"
         case globalSpacesGeometricProperties = "global-geometric-config"
         case globalSpacesEffectProperties = "global-effect-config"
@@ -188,6 +195,7 @@ public class SpacesSettings<Mode: OptionalTypeMapping>: OptionalType
                 .spacesGeometricProperties,
             spacesEffectProperties: decodedValue.spacesEffectProperties ?? defaultValue.spacesEffectProperties,
             spacesAppearanceMode: decodedValue.spacesAppearanceMode ?? defaultValue.spacesAppearanceMode,
+            windowIconOrder: decodedValue.windowIconOrder ?? defaultValue.windowIconOrder,
             globalSpacesColorProperties: decodedValue.globalSpacesColorProperties ?? defaultValue
                 .globalSpacesColorProperties,
             globalSpacesGeometricProperties: decodedValue.globalSpacesGeometricProperties ?? defaultValue

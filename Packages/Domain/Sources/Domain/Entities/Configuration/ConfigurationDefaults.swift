@@ -136,6 +136,9 @@ public enum ConfigurationDefaults {
     /// Default spaces appearance mode.
     public static let spacesAppearanceMode: SpacesAppearanceMode = .allSpaces
 
+    /// Default window icon ordering, preserving the original window-ID behavior.
+    public static let windowIconOrder: WindowIconOrder = .windowID
+
     /// Default group configuration for menu bar applications.
     public static let groups: [Domain.Group] = Group.singleGroup
 

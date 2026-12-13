@@ -35,6 +35,8 @@ the menu bar.
 - ⚡ **Lightning Fast**: Optimized performance with efficient data refresh and icon caching
 - 🔒 **Privacy Focused**: Runs entirely locally, no data sent to external servers
 - 🔧 **Spaces & Groups**: Organize and manage workspace windows and menubar groups with custom ranges and settings
+- 🧭 **Spatial Window Icons**: Optionally order each workspace clockwise from the top left, outside in,
+  with stable per-workspace caching and window-ID fallback
 - 🎨 **Advanced Theming**: Comprehensive theme system with presets and per-space customization
 - 🌐 **System Integration**: Automatic menu bar visibility matching and wallpaper detection
 - 🖥️ **Multiple Displays**: Show spaces and groups on the primary display, all displays, or selected displays
@@ -121,13 +123,33 @@ You can also open `AeroSpaceBar.xcodeproj` in Xcode and build with `Cmd + R`.
 
 - **General**: Appearance, behavior, and basic settings
 - **Groups**: Display selection, menu bar group organization, and per-group visual customization
-- **Spaces**: Display selection, per-space visual properties, and appearance
+- **Spaces**: Display selection, window icon ordering, per-space visual properties, and appearance
 - **Advanced**: Theme presets, TOML configuration, and software updates
 - **Developer**: Logging, performance metrics, and feature flags
 
 > [!NOTE]
 > **Enable Optimized Performance** (Settings → Advanced) only affects the legacy polling path. On
 > AeroSpace v0.21.0-Beta and newer the app is driven by AeroSpace events, so the toggle is disabled.
+
+### Window Icon Order
+
+Window icons use **Window ID** order by default, preserving the original behavior. Enable
+**Settings → Spaces → Order Window Icons by Position** to order every workspace clockwise from the top-left
+window, moving around the outer ring before inner windows. Rows read left to right, columns top to bottom,
+and a large left window precedes a stacked right column. Multiple windows from the same app remain separate.
+
+The preference is stored as `window-icon-order = "spatial"` in AeroSpaceBar's TOML configuration; use
+`"window-id"` to restore the default. AeroSpace supplies window identity, visibility, and events, while a
+single batched CoreGraphics query supplies native window bounds. Older AeroSpace versions and invalid native
+IDs fall back to legacy window IDs. Hidden workspaces retain their last complete spatial order; missing,
+overlapping, or transitional coordinates never drop windows or replace that reliable cache. On AeroSpace
+v0.21.0-Beta and newer, focus and workspace events publish immediately, and keyboard bindings trigger a
+debounced geometry-only refresh without a full CLI refresh. Geometry refreshes merge with the latest full
+snapshot without cancelling concurrent window additions or removals. Low-frequency polling remains as a
+compatibility and close/title-change fallback.
+
+Spatial ordering currently targets tiled single-display layouts. It does not add monitor-specific ordering,
+floating/accordion layout interpretation, previews, or drag reordering.
 
 ### Spaces on Multiple Displays
 

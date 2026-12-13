@@ -29,6 +29,7 @@ extension ConfigurationRepository {
                 for: SpacesAppearanceMode.self,
                 key: "appearance-mode"
             )),
+            ("window-icon-order =", generateEnumComment(for: WindowIconOrder.self)),
             ("[groups]", generateSectionComment(
                 "Groups appearance mode",
                 for: GroupsAppearanceMode.self,

@@ -65,6 +65,15 @@ struct SpacesSettingsView: View {
                         isOn: $spacesViewModel.showWindowTitles
                     )
 
+                    SettingsToggle(
+                        title: LocalizedStringResource("Order Window Icons by Position"),
+                        description: LocalizedStringResource(
+                            "Order each workspace clockwise from the top left, outside in. Turn off to use window IDs."
+                        ),
+                        isOn: $spacesViewModel.spatialWindowIconOrderEnabled
+                    )
+                    .tag("spatial-window-icon-order-toggle")
+
                     SettingsMultiSelectMenu(
                         title: LocalizedStringResource("Hide Spaces"),
                         description: LocalizedStringResource(

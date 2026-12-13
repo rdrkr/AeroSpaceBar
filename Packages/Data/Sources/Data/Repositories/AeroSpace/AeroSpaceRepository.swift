@@ -26,6 +26,9 @@ public final class AeroSpaceRepository: SpacesGateway {
     /// How long to coalesce a burst of change signals before refreshing.
     private static let refreshDebounceInterval: Duration = .milliseconds(150)
 
+    /// How long to coalesce binding-triggered geometry-only refreshes.
+    private static let geometryRefreshDebounceInterval: Duration = .milliseconds(60)
+
     /// Interval of the safety-net poll used while the event subscription is active.
     ///
     /// AeroSpace publishes no window-closed and no window-title-changed event, so
@@ -61,6 +64,15 @@ public final class AeroSpaceRepository: SpacesGateway {
     /// event-subscription API is available.
     private let getAeroSpaceVersionUseCase: GetAeroSpaceVersionUseCase
 
+    /// Use case for observing the workspace window icon ordering preference.
+    private let getWindowIconOrderUseCase: GetWindowIconOrderUseCase
+
+    /// Supplies native window bounds in one batch.
+    private let windowGeometryProvider: WindowGeometryProviderProtocol
+
+    /// Last reliable spatial order for each workspace.
+    private let windowOrderCache = WorkspaceWindowOrderCache()
+
     /// Monitor supplying AeroSpace events, used when subscription is supported.
     private let eventMonitor: AeroSpaceEventMonitorProtocol
 
@@ -82,6 +94,9 @@ public final class AeroSpaceRepository: SpacesGateway {
     /// Cached spaces color properties.
     private var spacesColorProperties: [ColorProperties]
 
+    /// Current workspace window icon ordering preference.
+    private var windowIconOrder: WindowIconOrder
+
     /// The parsed AeroSpace version, or `nil` until it has been resolved.
     private var aeroSpaceVersion: AeroSpaceVersion?
 
@@ -94,6 +109,15 @@ public final class AeroSpaceRepository: SpacesGateway {
 
     /// Debounced-refresh task; coalesces bursts of lifecycle notifications.
     private var pendingRefreshTask: Task<Void, Never>?
+
+    /// Debounced geometry-only refresh task used by keyboard bindings.
+    private var pendingGeometryRefreshTask: Task<Void, Never>?
+
+    /// Monotonic token preventing an older asynchronous identity snapshot from publishing.
+    private var snapshotGeneration: UInt64 = 0
+
+    /// Independent token ordering geometry-only work without cancelling full window updates.
+    private var geometryGeneration: UInt64 = 0
 
     /// Cancellables for publisher subscriptions.
     private var cancellables: Set<AnyCancellable> = []
@@ -132,6 +156,8 @@ public final class AeroSpaceRepository: SpacesGateway {
     ///   - getOptimizedPerformanceEnabledUseCase: Use case to get the optimized performance enabled setting
     ///   - getSpacesColorPropertiesUseCase: Use case to get the spaces color properties
     ///   - getAeroSpaceVersionUseCase: Use case to get the running AeroSpace version
+    ///   - getWindowIconOrderUseCase: Use case to observe window icon ordering
+    ///   - windowGeometryProvider: Batch native window bounds provider
     ///   - eventMonitor: Monitor supplying AeroSpace events when subscription is supported
     public init(
         iconCache: IconCacheProtocol,
@@ -140,6 +166,8 @@ public final class AeroSpaceRepository: SpacesGateway {
         getOptimizedPerformanceEnabledUseCase: GetOptimizedPerformanceEnabledUseCase,
         getSpacesColorPropertiesUseCase: GetSpacesColorPropertiesUseCase,
         getAeroSpaceVersionUseCase: GetAeroSpaceVersionUseCase,
+        getWindowIconOrderUseCase: GetWindowIconOrderUseCase,
+        windowGeometryProvider: WindowGeometryProviderProtocol = CoreGraphicsWindowGeometryProvider(),
         eventMonitor: AeroSpaceEventMonitorProtocol = AeroSpaceEventMonitor(),
         cliFactory: AeroSpaceCLIClientFactoryProtocol = AeroSpaceCLIClientFactory(),
         commandExecutor: CommandExecutorProtocol = CommandExecutor(),
@@ -151,6 +179,8 @@ public final class AeroSpaceRepository: SpacesGateway {
         self.getOptimizedPerformanceEnabledUseCase = getOptimizedPerformanceEnabledUseCase
         self.getSpacesColorPropertiesUseCase = getSpacesColorPropertiesUseCase
         self.getAeroSpaceVersionUseCase = getAeroSpaceVersionUseCase
+        self.getWindowIconOrderUseCase = getWindowIconOrderUseCase
+        self.windowGeometryProvider = windowGeometryProvider
         self.eventMonitor = eventMonitor
         self.cliFactory = cliFactory
         self.commandExecutor = commandExecutor
@@ -160,6 +190,7 @@ public final class AeroSpaceRepository: SpacesGateway {
         optimizedPerformanceEnabled = getOptimizedPerformanceEnabledUseCase.execute().blockingFirst()
         spacesColorProperties = getSpacesColorPropertiesUseCase.execute().blockingFirst()
         aeroSpaceVersion = AeroSpaceVersion(string: getAeroSpaceVersionUseCase.execute().blockingFirst())
+        windowIconOrder = getWindowIconOrderUseCase.execute().blockingFirst()
 
         setupUseCaseObservers()
         configureWindowFocusMonitoring()
@@ -252,6 +283,8 @@ public final class AeroSpaceRepository: SpacesGateway {
 
         pendingRefreshTask?.cancel()
         pendingRefreshTask = nil
+        pendingGeometryRefreshTask?.cancel()
+        pendingGeometryRefreshTask = nil
 
         NSAppleEventManager.shared().removeEventHandler(
             forEventClass: Self.appleEventClass,
@@ -303,9 +336,25 @@ public final class AeroSpaceRepository: SpacesGateway {
             }
 
         case let .event(event):
-            guard event.requiresSpacesRefresh else { return }
+            switch event {
+            case let .focusChanged(windowId, workspace):
+                applyFocusEvent(windowId: windowId, workspace: workspace)
+                scheduleDebouncedRefresh()
 
-            scheduleDebouncedRefresh()
+            case let .focusedWorkspaceChanged(workspace, previousWorkspace):
+                applyWorkspaceEvent(workspace: workspace, previousWorkspace: previousWorkspace)
+                scheduleDebouncedRefresh()
+
+            case .focusedMonitorChanged,
+                 .windowDetected:
+                scheduleDebouncedRefresh()
+
+            case .bindingTriggered:
+                scheduleGeometryRefresh()
+
+            case .modeChanged:
+                break
+            }
         }
     }
 
@@ -410,6 +459,7 @@ public final class AeroSpaceRepository: SpacesGateway {
     /// workspace switch emits three events — so a short debounce avoids redundant
     /// `updateSpacesData` calls.
     private func scheduleDebouncedRefresh() {
+        snapshotGeneration &+= 1
         pendingRefreshTask?.cancel()
         pendingRefreshTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.refreshDebounceInterval)
@@ -417,6 +467,54 @@ public final class AeroSpaceRepository: SpacesGateway {
 
             await self?.updateSpacesData()
         }
+    }
+
+    /// Coalesces binding events into a geometry-only refresh with no CLI calls.
+    private func scheduleGeometryRefresh() {
+        guard windowIconOrder == .spatial else { return }
+
+        geometryGeneration &+= 1
+        pendingGeometryRefreshTask?.cancel()
+        pendingGeometryRefreshTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.geometryRefreshDebounceInterval)
+            guard !Task.isCancelled else { return }
+
+            await self?.refreshWindowGeometry()
+        }
+    }
+
+    /// Publishes event-supplied focus immediately, ahead of CLI calibration.
+    private func applyFocusEvent(windowId: UInt32?, workspace: String) {
+        snapshotGeneration &+= 1
+        var spaces = spacesWithWindowsSubject.value
+        let focusedWindowID = windowId.map(Int.init)
+
+        for spaceIndex in spaces.indices {
+            spaces[spaceIndex].isFocused = spaces[spaceIndex].id == workspace
+            for windowIndex in spaces[spaceIndex].windows.indices {
+                spaces[spaceIndex].windows[windowIndex].isFocused =
+                    spaces[spaceIndex].windows[windowIndex].id == focusedWindowID
+            }
+        }
+
+        spacesWithWindowsSubject.send(spaces)
+    }
+
+    /// Publishes event-supplied workspace focus immediately.
+    private func applyWorkspaceEvent(workspace: String, previousWorkspace: String) {
+        snapshotGeneration &+= 1
+        var spaces = spacesWithWindowsSubject.value
+
+        for spaceIndex in spaces.indices {
+            spaces[spaceIndex].isFocused = spaces[spaceIndex].id == workspace
+            guard workspace != previousWorkspace else { continue }
+
+            for windowIndex in spaces[spaceIndex].windows.indices {
+                spaces[spaceIndex].windows[windowIndex].isFocused = false
+            }
+        }
+
+        spacesWithWindowsSubject.send(spaces)
     }
 
     deinit {
@@ -467,27 +565,116 @@ public final class AeroSpaceRepository: SpacesGateway {
                 }
             }
             .store(in: &cancellables)
+
+        getWindowIconOrderUseCase.execute()
+            .sink { [weak self] order in
+                guard let self, windowIconOrder != order else { return }
+
+                windowIconOrder = order
+                snapshotGeneration &+= 1
+                geometryGeneration &+= 1
+                if order == .windowID {
+                    var spaces = spacesWithWindowsSubject.value
+                    for index in spaces.indices {
+                        spaces[index].windows.sort { $0.id < $1.id }
+                    }
+                    spacesWithWindowsSubject.send(spaces)
+                } else {
+                    scheduleGeometryRefresh()
+                }
+            }
+            .store(in: &cancellables)
     }
 
     /// Updates spaces data and emits via publisher.
     func updateSpacesData() async {
+        snapshotGeneration &+= 1
+        let generation = snapshotGeneration
+
         do {
             let executablePath = aeroSpaceExecutable
             let spaces = try await Task.detached(priority: .userInitiated) {
                 try await self.fetchSpacesWithWindows(executablePath: executablePath)
             }.value
+            geometryGeneration &+= 1
+            let geometryToken = geometryGeneration
+            let frames = await geometryFrames(for: spaces)
+            guard generation == snapshotGeneration else { return }
 
-            let spacesWithIcons = loadIconsForWindows(in: spaces)
+            let currentFrames = geometryToken == geometryGeneration ? frames : [:]
+            let orderedSpaces = applyingGeometryFrames(currentFrames, to: spaces)
+            let spacesWithIcons = loadIconsForWindows(in: orderedSpaces)
             let spacesWithColorProperties = applyColorPropertiesToSpaces(spacesWithIcons)
             let isRunning = isAeroSpaceRunning()
 
-            Task { @MainActor in
-                spacesWithWindowsSubject.send(spacesWithColorProperties)
-                aeroSpaceRunningSubject.send(isRunning)
-            }
+            guard generation == snapshotGeneration else { return }
+
+            spacesWithWindowsSubject.send(spacesWithColorProperties)
+            aeroSpaceRunningSubject.send(isRunning)
         } catch {
+            guard generation == snapshotGeneration else { return }
+
             Logger.error("Failed to update spaces data", error: error, category: Logger.spaces)
         }
+    }
+
+    /// Refreshes only native bounds and ordering, preserving the latest identity and focus snapshot.
+    private func refreshWindowGeometry() async {
+        guard windowIconOrder == .spatial else { return }
+
+        geometryGeneration &+= 1
+        let generation = geometryGeneration
+        let frames = await geometryFrames(for: spacesWithWindowsSubject.value)
+        guard generation == geometryGeneration, windowIconOrder == .spatial else { return }
+
+        let orderedSpaces = applyingGeometryFrames(frames, to: spacesWithWindowsSubject.value)
+        spacesWithWindowsSubject.send(orderedSpaces)
+    }
+
+    /// Fetches one batched native geometry snapshot for the supplied identities.
+    private func geometryFrames(for spaces: [Space]) async -> [Int: WindowFrame] {
+        guard windowIconOrder == .spatial else { return [:] }
+
+        let geometryIDs = spaces.flatMap(\.windows).compactMap(geometryID(for:))
+        let provider = windowGeometryProvider
+        return await Task.detached(priority: .userInitiated) {
+            await provider.frames(for: geometryIDs)
+        }.value
+    }
+
+    /// Applies fresh geometry to the latest identities and per-workspace ordering cache.
+    private func applyingGeometryFrames(_ frames: [Int: WindowFrame], to spaces: [Space]) -> [Space] {
+        guard windowIconOrder == .spatial else {
+            return spaces.map { space in
+                var space = space
+                space.windows.sort { $0.id < $1.id }
+                return space
+            }
+        }
+
+        return spaces.map { space in
+            var space = space
+            let windowsWithFreshGeometry = space.windows.map { window in
+                var window = window
+                window.frame = geometryID(for: window).flatMap { frames[$0] }
+                return window
+            }
+            space.windows = windowOrderCache.order(
+                windowsWithFreshGeometry,
+                workspace: space.id,
+                isFocused: space.isFocused,
+                mode: windowIconOrder
+            )
+            return space
+        }
+    }
+
+    /// Returns the native ID used by CoreGraphics, falling back to legacy AeroSpace IDs.
+    private func geometryID(for window: Window) -> Int? {
+        if let nativeID = window.nativeID {
+            return nativeID
+        }
+        return window.id > 0 ? window.id : nil
     }
 
     /// Focuses a specific space.
@@ -700,20 +887,32 @@ public final class AeroSpaceRepository: SpacesGateway {
         }
     }
 
-    /// Fetches all windows from AeroSpace.
+    /// Fetches all windows from AeroSpace, including native IDs when supported.
     /// - Returns: An array of windows
     /// - Throws: AppError if the operation fails
     nonisolated private func fetchWindows(executablePath: String) async throws -> [Window] {
         let cli = cliFactory.makeClient(executablePath: executablePath)
-        let data = try await cli.execute(arguments: [
+        let modernArguments = [
             "list-windows", "--all", "--json", "--format",
-            "%{window-id} %{app-name} %{window-title} %{workspace}"
-        ])
+            "%{window-id} %{window-id-native} %{app-name} %{window-title} %{workspace}"
+        ]
 
         do {
+            let data = try await cli.execute(arguments: modernArguments)
             return try JSONDecoder().decode([Window].self, from: data)
         } catch {
-            throw AppError.decodingError(error.localizedDescription)
+            // Older AeroSpace versions do not recognize window-id-native. Retry
+            // with the original format; legacy IDs then double as native IDs.
+            let data = try await cli.execute(arguments: [
+                "list-windows", "--all", "--json", "--format",
+                "%{window-id} %{app-name} %{window-title} %{workspace}"
+            ])
+
+            do {
+                return try JSONDecoder().decode([Window].self, from: data)
+            } catch {
+                throw AppError.decodingError(error.localizedDescription)
+            }
         }
     }
 

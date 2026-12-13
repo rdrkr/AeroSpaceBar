@@ -4,7 +4,9 @@ import Data
 import Foundation
 
 final class MockAeroSpaceCLIClient: AeroSpaceCLIClientProtocol, @unchecked Sendable {
+    private let lock = NSLock()
     var executeResult: Result<Data, Error>?
+    var executeHandler: (([String]) -> Result<Data, Error>)?
     var executedArguments: [String]?
 
     /// Every argument list this client was called with, in order.
@@ -14,12 +16,19 @@ final class MockAeroSpaceCLIClient: AeroSpaceCLIClientProtocol, @unchecked Senda
     /// - Parameter subcommand: The AeroSpace subcommand to count
     /// - Returns: How many times it was invoked
     func callCount(of subcommand: String) -> Int {
-        executedCommands.count { $0.first == subcommand }
+        lock.lock()
+        defer { lock.unlock() }
+        return executedCommands.count { $0.first == subcommand }
     }
 
     func execute(arguments: [String]) throws -> Data {
+        lock.lock()
+        defer { lock.unlock() }
         executedArguments = arguments
         executedCommands.append(arguments)
+        if let executeHandler {
+            return try executeHandler(arguments).get()
+        }
         if let result = executeResult {
             return try result.get()
         }
@@ -29,8 +38,9 @@ final class MockAeroSpaceCLIClient: AeroSpaceCLIClientProtocol, @unchecked Senda
 
 final class MockAeroSpaceCLIClientFactory: AeroSpaceCLIClientFactoryProtocol, @unchecked Sendable {
     var mockClient = MockAeroSpaceCLIClient()
+    var customClient: AeroSpaceCLIClientProtocol?
 
     func makeClient(executablePath _: String) -> AeroSpaceCLIClientProtocol {
-        mockClient
+        customClient ?? mockClient
     }
 }

@@ -70,8 +70,8 @@ public enum AeroSpaceEvent: Sendable, Equatable {
     /// Whether this event can change the spaces-and-windows model and therefore
     /// warrants refreshing spaces data.
     ///
-    /// Binding and mode changes affect only AeroSpace's input handling, never
-    /// the set of spaces or their windows, so they are ignored.
+    /// Binding changes are handled by the geometry-only path instead. Mode
+    /// changes affect only AeroSpace's input handling and are ignored.
     public var requiresSpacesRefresh: Bool {
         switch self {
         case .focusChanged,
@@ -84,6 +84,15 @@ public enum AeroSpaceEvent: Sendable, Equatable {
              .bindingTriggered:
             false
         }
+    }
+
+    /// Whether this event can move tiled windows and therefore warrants a
+    /// lightweight CoreGraphics bounds refresh without a full CLI snapshot.
+    public var requiresWindowGeometryRefresh: Bool {
+        if case .bindingTriggered = self {
+            return true
+        }
+        return false
     }
 
     /// Decodes a single event frame received from AeroSpace.

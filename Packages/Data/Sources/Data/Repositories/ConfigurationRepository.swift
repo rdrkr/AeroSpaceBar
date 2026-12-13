@@ -24,7 +24,7 @@ public final class ConfigurationRepository: ConfigurationGateway {
     private var fileMonitor: Task<Void, Never>?
 
     /// Flag to prevent recursive updates during file monitoring.
-    private var isUpdatingFromFile = false
+    var isUpdatingFromFile = false
 
     /// Timestamp of last save operation to prevent loading immediately after save.
     private var lastSaveTimestamp: Date?
@@ -148,8 +148,12 @@ public final class ConfigurationRepository: ConfigurationGateway {
         ConfigurationDefaults.spacesEffectProperties
     )
 
-    private let spacesAppearanceModeSubject = CurrentValueSubject<SpacesAppearanceMode, Never>(
+    let spacesAppearanceModeStore = ConfigurationSettingStore(
         ConfigurationDefaults.spacesAppearanceMode
+    )
+
+    let windowIconOrderStore = ConfigurationSettingStore(
+        ConfigurationDefaults.windowIconOrder
     )
 
     private let globalSpacesColorPropertiesSubject = CurrentValueSubject<ColorProperties, Never>(
@@ -284,10 +288,6 @@ public final class ConfigurationRepository: ConfigurationGateway {
 
     public var spacesEffectPropertiesPublisher: AnyPublisher<[EffectProperties], Never> {
         spacesEffectPropertiesSubject.eraseToAnyPublisher()
-    }
-
-    public var spacesAppearanceModePublisher: AnyPublisher<SpacesAppearanceMode, Never> {
-        spacesAppearanceModeSubject.eraseToAnyPublisher()
     }
 
     public var showAppleButtonAsSpacePublisher: AnyPublisher<Bool, Never> {
@@ -434,7 +434,8 @@ public final class ConfigurationRepository: ConfigurationGateway {
                 spacesColorProperties: spacesColorPropertiesSubject.value,
                 spacesGeometricProperties: spacesGeometricPropertiesSubject.value,
                 spacesEffectProperties: spacesEffectPropertiesSubject.value,
-                spacesAppearanceMode: spacesAppearanceModeSubject.value.rawValue,
+                spacesAppearanceMode: spacesAppearanceModeStore.value.rawValue,
+                windowIconOrder: windowIconOrderStore.value.rawValue,
                 globalSpacesColorProperties: globalSpacesColorPropertiesSubject.value,
                 globalSpacesGeometricProperties: globalSpacesGeometricPropertiesSubject.value,
                 globalSpacesEffectProperties: globalSpacesEffectPropertiesSubject.value,
@@ -451,11 +452,11 @@ public final class ConfigurationRepository: ConfigurationGateway {
             spacesColorPropertiesSubject.send(newValue.spacesColorProperties)
             spacesGeometricPropertiesSubject.send(newValue.spacesGeometricProperties)
             spacesEffectPropertiesSubject.send(newValue.spacesEffectProperties)
-            spacesAppearanceModeSubject.send(
-                SpacesAppearanceMode.allCases.first(
-                    where: { $0.rawValue == newValue.spacesAppearanceMode }
-                ) ?? ConfigurationDefaults.spacesAppearanceMode
-            )
+            spacesAppearanceModeStore.value = SpacesAppearanceMode.allCases.first(
+                where: { $0.rawValue == newValue.spacesAppearanceMode }
+            ) ?? ConfigurationDefaults.spacesAppearanceMode
+            windowIconOrderStore.value =
+                WindowIconOrder(rawValue: newValue.windowIconOrder) ?? ConfigurationDefaults.windowIconOrder
             globalSpacesColorPropertiesSubject.send(newValue.globalSpacesColorProperties)
             globalSpacesGeometricPropertiesSubject.send(newValue.globalSpacesGeometricProperties)
             globalSpacesEffectPropertiesSubject.send(newValue.globalSpacesEffectProperties)
@@ -532,7 +533,8 @@ public final class ConfigurationRepository: ConfigurationGateway {
         spacesColorPropertiesSubject.send(ConfigurationDefaults.spacesColorProperties)
         spacesGeometricPropertiesSubject.send(ConfigurationDefaults.spacesGeometricProperties)
         spacesEffectPropertiesSubject.send(ConfigurationDefaults.spacesEffectProperties)
-        spacesAppearanceModeSubject.send(ConfigurationDefaults.spacesAppearanceMode)
+        spacesAppearanceModeStore.value = ConfigurationDefaults.spacesAppearanceMode
+        windowIconOrderStore.value = ConfigurationDefaults.windowIconOrder
         globalSpacesColorPropertiesSubject.send(ConfigurationDefaults.spaceColorProperties)
         globalSpacesGeometricPropertiesSubject.send(ConfigurationDefaults.spaceGeometricProperties)
         globalSpacesEffectPropertiesSubject.send(ConfigurationDefaults.spaceEffectProperties)
@@ -824,20 +826,6 @@ public final class ConfigurationRepository: ConfigurationGateway {
         }
 
         spacesEffectPropertiesSubject.send(value)
-        Task {
-            if !isUpdatingFromFile {
-                saveConfigurationToFile()
-            }
-        }
-    }
-
-    /// Sets the spaces appearance mode and emits update.
-    public func setSpacesAppearanceMode(_ value: SpacesAppearanceMode) {
-        if value == spacesAppearanceModeSubject.value {
-            return
-        }
-
-        spacesAppearanceModeSubject.send(value)
         Task {
             if !isUpdatingFromFile {
                 saveConfigurationToFile()
@@ -1174,7 +1162,8 @@ public final class ConfigurationRepository: ConfigurationGateway {
         spacesColorPropertiesSubject.send(ConfigurationDefaults.spacesColorProperties)
         spacesGeometricPropertiesSubject.send(ConfigurationDefaults.spacesGeometricProperties)
         spacesEffectPropertiesSubject.send(ConfigurationDefaults.spacesEffectProperties)
-        spacesAppearanceModeSubject.send(ConfigurationDefaults.spacesAppearanceMode)
+        spacesAppearanceModeStore.value = ConfigurationDefaults.spacesAppearanceMode
+        windowIconOrderStore.value = ConfigurationDefaults.windowIconOrder
         globalSpacesColorPropertiesSubject.send(ConfigurationDefaults.spaceColorProperties)
         globalSpacesGeometricPropertiesSubject.send(ConfigurationDefaults.spaceGeometricProperties)
         globalSpacesEffectPropertiesSubject.send(ConfigurationDefaults.spaceEffectProperties)
@@ -1318,7 +1307,7 @@ public final class ConfigurationRepository: ConfigurationGateway {
     }
 
     /// Saves current configuration to the TOML file.
-    private func saveConfigurationToFile() {
+    func saveConfigurationToFile() {
         Task { @MainActor [weak self] in
             guard let self else { return }
 

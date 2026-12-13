@@ -49,6 +49,7 @@ public final class MockConfigurationGateway: ConfigurationGateway {
     public private(set) var setSpacesGeometricPropertiesCalls: [[GeometricProperties]] = []
     public private(set) var setSpacesEffectPropertiesCalls: [[EffectProperties]] = []
     public private(set) var setSpacesAppearanceModeCalls: [SpacesAppearanceMode] = []
+    public private(set) var setWindowIconOrderCalls: [WindowIconOrder] = []
     public private(set) var setGlobalSpacesColorPropertiesCalls: [ColorProperties] = []
     public private(set) var setGlobalSpacesGeometricPropertiesCalls: [GeometricProperties] = []
     public private(set) var setGlobalSpacesEffectPropertiesCalls: [EffectProperties] = []
@@ -93,6 +94,7 @@ public final class MockConfigurationGateway: ConfigurationGateway {
     public var spacesGeometricPropertiesToEmit: [GeometricProperties] = []
     public var spacesEffectPropertiesToEmit: [EffectProperties] = []
     public var spacesAppearanceModeToEmit: SpacesAppearanceMode = .allSpaces
+    public var windowIconOrderToEmit: WindowIconOrder = .windowID
     public var globalSpacesColorPropertiesToEmit = ConfigurationDefaults.spaceColorProperties
     public var globalSpacesGeometricPropertiesToEmit = GeometricProperties()
     public var globalSpacesEffectPropertiesToEmit = EffectProperties()
@@ -141,6 +143,7 @@ public final class MockConfigurationGateway: ConfigurationGateway {
     private let spacesGeometricPropertiesSubject: CurrentValueSubject<[GeometricProperties], Never>
     private let spacesEffectPropertiesSubject: CurrentValueSubject<[EffectProperties], Never>
     private let spacesAppearanceModeSubject: CurrentValueSubject<SpacesAppearanceMode, Never>
+    private let windowIconOrderSubject: CurrentValueSubject<WindowIconOrder, Never>
     private let globalSpacesColorPropertiesSubject: CurrentValueSubject<ColorProperties, Never>
     private let globalSpacesGeometricPropertiesSubject: CurrentValueSubject<GeometricProperties, Never>
     private let globalSpacesEffectPropertiesSubject: CurrentValueSubject<EffectProperties, Never>
@@ -176,6 +179,7 @@ public final class MockConfigurationGateway: ConfigurationGateway {
         spacesGeometricPropertiesSubject = CurrentValueSubject(spacesGeometricPropertiesToEmit)
         spacesEffectPropertiesSubject = CurrentValueSubject(spacesEffectPropertiesToEmit)
         spacesAppearanceModeSubject = CurrentValueSubject(spacesAppearanceModeToEmit)
+        windowIconOrderSubject = CurrentValueSubject(windowIconOrderToEmit)
         globalSpacesColorPropertiesSubject = CurrentValueSubject(globalSpacesColorPropertiesToEmit)
         globalSpacesGeometricPropertiesSubject = CurrentValueSubject(globalSpacesGeometricPropertiesToEmit)
         globalSpacesEffectPropertiesSubject = CurrentValueSubject(globalSpacesEffectPropertiesToEmit)
@@ -280,6 +284,10 @@ public final class MockConfigurationGateway: ConfigurationGateway {
 
     public var spacesAppearanceModePublisher: AnyPublisher<SpacesAppearanceMode, Never> {
         spacesAppearanceModeSubject.eraseToAnyPublisher()
+    }
+
+    public var windowIconOrderPublisher: AnyPublisher<WindowIconOrder, Never> {
+        windowIconOrderSubject.eraseToAnyPublisher()
     }
 
     public var globalSpacesColorPropertiesPublisher: AnyPublisher<ColorProperties, Never> {
@@ -445,6 +453,11 @@ public final class MockConfigurationGateway: ConfigurationGateway {
         spacesAppearanceModeSubject.send(value)
     }
 
+    public func setWindowIconOrder(_ value: WindowIconOrder) {
+        setWindowIconOrderCalls.append(value)
+        windowIconOrderSubject.send(value)
+    }
+
     public func setGlobalSpacesColorProperties(_ value: ColorProperties) {
         setGlobalSpacesColorPropertiesCalls.append(value)
         globalSpacesColorPropertiesSubject.send(value)
@@ -558,6 +571,7 @@ public final class MockConfigurationGateway: ConfigurationGateway {
         setSpacesGeometricPropertiesCalls.removeAll()
         setSpacesEffectPropertiesCalls.removeAll()
         setSpacesAppearanceModeCalls.removeAll()
+        setWindowIconOrderCalls.removeAll()
         setGlobalSpacesColorPropertiesCalls.removeAll()
         setGlobalSpacesGeometricPropertiesCalls.removeAll()
         setGlobalSpacesEffectPropertiesCalls.removeAll()
@@ -609,6 +623,10 @@ public final class MockConfigurationGateway: ConfigurationGateway {
 
     public func emitCurrentAeroSpaceVersion(_ version: String?) {
         currentAeroSpaceVersionSubject.send(version)
+    }
+
+    public func emitWindowIconOrder(_ value: WindowIconOrder) {
+        windowIconOrderSubject.send(value)
     }
 
     public func emitGroups(_ groups: [Domain.Group]) {

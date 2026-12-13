@@ -21,6 +21,7 @@ final class SpacesSettingsTests: XCTestCase {
         let geometricProps = [GeometricProperties(), GeometricProperties()]
         let effectProps = [EffectProperties(), EffectProperties()]
         let appearanceMode = "per-space"
+        let windowIconOrder = "spatial"
         let globalColor = ConfigurationDefaults.spaceColorProperties
         let globalGeometric = GeometricProperties()
         let globalEffect = EffectProperties()
@@ -33,6 +34,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: geometricProps,
             spacesEffectProperties: effectProps,
             spacesAppearanceMode: appearanceMode,
+            windowIconOrder: windowIconOrder,
             globalSpacesColorProperties: globalColor,
             globalSpacesGeometricProperties: globalGeometric,
             globalSpacesEffectProperties: globalEffect,
@@ -48,6 +50,7 @@ final class SpacesSettingsTests: XCTestCase {
         expect(settings.spacesColorProperties) == colorProps
         expect(settings.spacesGeometricProperties) == geometricProps
         expect(settings.spacesEffectProperties) == effectProps
+        expect(settings.windowIconOrder) == windowIconOrder
         expect(settings.spacesAppearanceMode) == appearanceMode
         expect(settings.globalSpacesColorProperties) == globalColor
         expect(settings.globalSpacesGeometricProperties) == globalGeometric
@@ -75,6 +78,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: geometricProps,
             spacesEffectProperties: effectProps,
             spacesAppearanceMode: appearanceMode,
+            windowIconOrder: nil,
             globalSpacesColorProperties: globalColor,
             globalSpacesGeometricProperties: globalGeometric,
             globalSpacesEffectProperties: globalEffect,
@@ -105,6 +109,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: nil,
             spacesEffectProperties: nil,
             spacesAppearanceMode: nil,
+            windowIconOrder: nil,
             globalSpacesColorProperties: nil,
             globalSpacesGeometricProperties: nil,
             globalSpacesEffectProperties: nil,
@@ -137,6 +142,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: nil,
             spacesEffectProperties: nil,
             spacesAppearanceMode: nil,
+            windowIconOrder: nil,
             globalSpacesColorProperties: nil,
             globalSpacesGeometricProperties: nil,
             globalSpacesEffectProperties: nil,
@@ -155,6 +161,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [],
             spacesEffectProperties: [],
             spacesAppearanceMode: "per-space",
+            windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
             globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
             globalSpacesGeometricProperties: GeometricProperties(),
             globalSpacesEffectProperties: EffectProperties(),
@@ -201,6 +208,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: customGeometricProps,
             spacesEffectProperties: customEffectProps,
             spacesAppearanceMode: "all-spaces",
+            windowIconOrder: nil,
             globalSpacesColorProperties: ColorProperties(
                 backgroundTintColor: .blue,
                 borderTintColor: .white,
@@ -227,6 +235,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [],
             spacesEffectProperties: [],
             spacesAppearanceMode: "per-space",
+            windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
             globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
             globalSpacesGeometricProperties: GeometricProperties(),
             globalSpacesEffectProperties: EffectProperties(),
@@ -268,6 +277,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [GeometricProperties(cornerRadius: 6, borderWidth: 1)],
             spacesEffectProperties: nil, // Will use default
             spacesAppearanceMode: "all-spaces",
+            windowIconOrder: nil,
             globalSpacesColorProperties: nil, // Will use default
             globalSpacesGeometricProperties: GeometricProperties(cornerRadius: 7, borderWidth: 2),
             globalSpacesEffectProperties: nil, // Will use default
@@ -286,6 +296,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [],
             spacesEffectProperties: [EffectProperties()],
             spacesAppearanceMode: "per-space",
+            windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
             globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
             globalSpacesGeometricProperties: GeometricProperties(),
             globalSpacesEffectProperties: EffectProperties(),
@@ -337,6 +348,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [],
             spacesEffectProperties: [],
             spacesAppearanceMode: "per-space",
+            windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
             globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
             globalSpacesGeometricProperties: GeometricProperties(),
             globalSpacesEffectProperties: EffectProperties(),
@@ -368,6 +380,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [],
             spacesEffectProperties: [],
             spacesAppearanceMode: "per-space",
+            windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
             globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
             globalSpacesGeometricProperties: GeometricProperties(),
             globalSpacesEffectProperties: EffectProperties(),
@@ -398,6 +411,7 @@ final class SpacesSettingsTests: XCTestCase {
                 spacesGeometricProperties: [],
                 spacesEffectProperties: [],
                 spacesAppearanceMode: mode,
+                windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
                 globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
                 globalSpacesGeometricProperties: GeometricProperties(),
                 globalSpacesEffectProperties: EffectProperties(),
@@ -424,6 +438,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: nil,
             spacesEffectProperties: nil,
             spacesAppearanceMode: nil,
+            windowIconOrder: nil,
             globalSpacesColorProperties: nil,
             globalSpacesGeometricProperties: nil,
             globalSpacesEffectProperties: nil,
@@ -447,6 +462,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [],
             spacesEffectProperties: [],
             spacesAppearanceMode: "",
+            windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
             globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
             globalSpacesGeometricProperties: GeometricProperties(),
             globalSpacesEffectProperties: EffectProperties(),
@@ -472,6 +488,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [],
             spacesEffectProperties: [],
             spacesAppearanceMode: "all-spaces",
+            windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
             globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
             globalSpacesGeometricProperties: GeometricProperties(),
             globalSpacesEffectProperties: EffectProperties(),
@@ -503,6 +520,7 @@ final class SpacesSettingsTests: XCTestCase {
             spacesGeometricProperties: [],
             spacesEffectProperties: [],
             spacesAppearanceMode: "per-space",
+            windowIconOrder: ConfigurationDefaults.windowIconOrder.rawValue,
             globalSpacesColorProperties: ConfigurationDefaults.spaceColorProperties,
             globalSpacesGeometricProperties: GeometricProperties(),
             globalSpacesEffectProperties: EffectProperties(),

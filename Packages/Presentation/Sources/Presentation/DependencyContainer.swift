@@ -32,7 +32,8 @@ public final class DependencyContainer {
         getAeroSpaceConfigPathUseCase: makeGetAeroSpaceConfigPathUseCase(),
         getOptimizedPerformanceEnabledUseCase: makeGetOptimizedPerformanceEnabledUseCase(),
         getSpacesColorPropertiesUseCase: makeGetSpacesColorPropertiesUseCase(),
-        getAeroSpaceVersionUseCase: makeGetAeroSpaceVersionUseCase()
+        getAeroSpaceVersionUseCase: makeGetAeroSpaceVersionUseCase(),
+        getWindowIconOrderUseCase: makeGetWindowIconOrderUseCase()
     )
 
     /// The configuration gateway for managing application settings.
@@ -137,6 +138,8 @@ public final class DependencyContainer {
         getFeatureFlagsUseCase: makeGetFeatureFlagsUseCase(),
         getSpacesAppearanceModeUseCase: makeGetSpacesAppearanceModeUseCase(),
         setSpacesAppearanceModeUseCase: makeSetSpacesAppearanceModeUseCase(),
+        getWindowIconOrderUseCase: makeGetWindowIconOrderUseCase(),
+        setWindowIconOrderUseCase: makeSetWindowIconOrderUseCase(),
         getGlobalSpacesColorPropertiesUseCase: makeGetGlobalSpacesColorPropertiesUseCase(),
         setGlobalSpacesColorPropertiesUseCase: makeSetGlobalSpacesColorPropertiesUseCase(),
         getGlobalSpacesGeometricPropertiesUseCase: makeGetGlobalSpacesGeometricPropertiesUseCase(),
@@ -557,6 +560,16 @@ public final class DependencyContainer {
     /// - Returns: A new SetSpacesAppearanceModeUseCase instance
     func makeSetSpacesAppearanceModeUseCase() -> SetSpacesAppearanceModeUseCase {
         SetSpacesAppearanceModeUseCase(configurationGateway: configurationGateway)
+    }
+
+    /// Creates a use case for observing workspace window icon ordering.
+    func makeGetWindowIconOrderUseCase() -> GetWindowIconOrderUseCase {
+        GetWindowIconOrderUseCase(configurationGateway: configurationGateway)
+    }
+
+    /// Creates a use case for persisting workspace window icon ordering.
+    func makeSetWindowIconOrderUseCase() -> SetWindowIconOrderUseCase {
+        SetWindowIconOrderUseCase(configurationGateway: configurationGateway)
     }
 
     /// Creates a new GetGlobalSpacesColorPropertiesUseCase instance.

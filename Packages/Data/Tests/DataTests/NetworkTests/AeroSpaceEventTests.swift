@@ -182,6 +182,12 @@ final class AeroSpaceEventTests: XCTestCase {
         }
     }
 
+    func testOnlyBindingEventsRequireGeometryRefresh() {
+        expect(AeroSpaceEvent.bindingTriggered(mode: "main", binding: "alt-1").requiresWindowGeometryRefresh) == true
+        expect(AeroSpaceEvent.focusChanged(windowId: 1, workspace: "1").requiresWindowGeometryRefresh) == false
+        expect(AeroSpaceEvent.modeChanged(mode: "main").requiresWindowGeometryRefresh) == false
+    }
+
     func testInputOnlyEventsDoNotRequireRefresh() {
         // Given events that affect only AeroSpace's input handling
         let events: [AeroSpaceEvent] = [

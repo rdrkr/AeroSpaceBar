@@ -107,14 +107,18 @@ final class SpacesViewModelTests: XCTestCase {
             getWallpaperUseCase: getWallpaperUseCase,
             getMenuBarVisibilityUseCase: getMenuBarVisibilityUseCase,
             getMenuBarHeightUseCase: GetMenuBarHeightUseCase(systemMenuBarGateway: mockSystemMenuBarGateway),
-            getFeatureFlagsUseCase: GetFeatureFlagsUseCase(gateway: MockFeatureFlagsGateway(flags: FeatureFlags
-                    .defaultFlags())),
+            getFeatureFlagsUseCase: GetFeatureFlagsUseCase(gateway: MockFeatureFlagsGateway(
+                flags: FeatureFlags
+                    .defaultFlags()
+            )),
             getSpacesAppearanceModeUseCase: GetSpacesAppearanceModeUseCase(
                 configurationGateway: mockConfigurationGateway
             ),
             setSpacesAppearanceModeUseCase: SetSpacesAppearanceModeUseCase(
                 configurationGateway: mockConfigurationGateway
             ),
+            getWindowIconOrderUseCase: GetWindowIconOrderUseCase(configurationGateway: mockConfigurationGateway),
+            setWindowIconOrderUseCase: SetWindowIconOrderUseCase(configurationGateway: mockConfigurationGateway),
             getGlobalSpacesColorPropertiesUseCase: GetGlobalSpacesColorPropertiesUseCase(
                 configurationGateway: mockConfigurationGateway
             ),
@@ -211,6 +215,20 @@ final class SpacesViewModelTests: XCTestCase {
         expect(viewModel.isAeroSpaceRunning) == true
         expect(viewModel.allSpaces.isEmpty) == true
         expect(viewModel.isMenuBarVisible) == true
+        expect(viewModel.spatialWindowIconOrderEnabled) == false
+    }
+
+    func testSpatialWindowIconOrderPersists() async throws {
+        guard let viewModel, let mockConfigurationGateway else {
+            XCTFail("ViewModel and gateway should be initialized")
+            return
+        }
+
+        viewModel.spatialWindowIconOrderEnabled = true
+        try await Task.sleep(for: .milliseconds(100))
+
+        expect(mockConfigurationGateway.windowIconOrderPublisher.blockingFirst()) == .spatial
+        expect(viewModel.spatialWindowIconOrderEnabled) == true
     }
 
     // MARK: - AeroSpace Status Tests

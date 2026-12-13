@@ -76,6 +76,9 @@ public protocol ConfigurationGateway {
     /// Publisher that emits spaces appearance mode updates.
     var spacesAppearanceModePublisher: AnyPublisher<SpacesAppearanceMode, Never> { get }
 
+    /// Publisher that emits workspace window icon ordering updates.
+    var windowIconOrderPublisher: AnyPublisher<WindowIconOrder, Never> { get }
+
     /// Publisher that emits global space color properties updates.
     var globalSpacesColorPropertiesPublisher: AnyPublisher<ColorProperties, Never> { get }
 
@@ -173,6 +176,8 @@ public protocol ConfigurationGateway {
     func setSpacesEffectProperties(_ value: [EffectProperties]) async
 
     func setSpacesAppearanceMode(_ value: SpacesAppearanceMode) async
+
+    func setWindowIconOrder(_ value: WindowIconOrder) async
 
     func setGlobalGroupsColorProperties(_ value: ColorProperties) async
 

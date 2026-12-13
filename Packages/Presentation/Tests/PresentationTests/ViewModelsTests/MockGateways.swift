@@ -390,6 +390,7 @@ final class MockConfigurationGateway: ConfigurationGateway {
     private let spacesGeometricPropertiesSubject = CurrentValueSubject<[GeometricProperties], Never>([])
     private let spacesEffectPropertiesSubject = CurrentValueSubject<[EffectProperties], Never>([])
     private let spacesAppearanceModeSubject = CurrentValueSubject<SpacesAppearanceMode, Never>(.allSpaces)
+    private let windowIconOrderSubject = CurrentValueSubject<WindowIconOrder, Never>(.windowID)
     private let globalSpacesColorPropertiesSubject = CurrentValueSubject<ColorProperties, Never>(ColorProperties())
     private let globalSpacesGeometricPropertiesSubject = CurrentValueSubject<
         GeometricProperties,
@@ -398,8 +399,10 @@ final class MockConfigurationGateway: ConfigurationGateway {
     private let globalSpacesEffectPropertiesSubject = CurrentValueSubject<EffectProperties, Never>(EffectProperties())
     private let groupsSubject = CurrentValueSubject<[Domain.Group], Never>(Domain.Group.singleGroup)
     private let groupsAppearanceModeSubject = CurrentValueSubject<GroupsAppearanceMode, Never>(.matchSpaces)
-    private let globalGroupsColorPropertiesSubject = CurrentValueSubject<ColorProperties, Never>(ConfigurationDefaults
-        .groupsGlobalColorProperties)
+    private let globalGroupsColorPropertiesSubject = CurrentValueSubject<ColorProperties, Never>(
+        ConfigurationDefaults
+            .groupsGlobalColorProperties
+    )
     private let globalGroupsGeometricPropertiesSubject = CurrentValueSubject<
         GeometricProperties,
         Never
@@ -521,6 +524,10 @@ final class MockConfigurationGateway: ConfigurationGateway {
 
     var spacesAppearanceModePublisher: AnyPublisher<SpacesAppearanceMode, Never> {
         spacesAppearanceModeSubject.eraseToAnyPublisher()
+    }
+
+    var windowIconOrderPublisher: AnyPublisher<WindowIconOrder, Never> {
+        windowIconOrderSubject.eraseToAnyPublisher()
     }
 
     var globalSpacesColorPropertiesPublisher: AnyPublisher<ColorProperties, Never> {
@@ -760,8 +767,18 @@ final class MockConfigurationGateway: ConfigurationGateway {
         spacesAppearanceModeSubject.send(value)
     }
 
+    func setWindowIconOrder(_ value: WindowIconOrder) {
+        guard value != windowIconOrderSubject.value else { return }
+
+        windowIconOrderSubject.send(value)
+    }
+
     func updateSpacesAppearanceMode(_ value: SpacesAppearanceMode) {
         spacesAppearanceModeSubject.send(value)
+    }
+
+    func updateWindowIconOrder(_ value: WindowIconOrder) {
+        windowIconOrderSubject.send(value)
     }
 
     func setGlobalSpacesColorProperties(_ value: ColorProperties) {

@@ -33,6 +33,16 @@ public final class SpacesViewModel: ObservableObject {
         }
     }
 
+    /// Whether icons follow spatial clockwise order instead of window IDs.
+    @Published var spatialWindowIconOrderEnabled: Bool {
+        didSet {
+            let order: WindowIconOrder = spatialWindowIconOrderEnabled ? .spatial : .windowID
+            Task.detached(priority: .utility) { [self] in
+                await setWindowIconOrderUseCase.execute(value: order)
+            }
+        }
+    }
+
     @Published var menuBarHeight: Double
     @Published var showWindowTitles: Bool {
         didSet {
@@ -187,6 +197,8 @@ public final class SpacesViewModel: ObservableObject {
     private let getFeatureFlagsUseCase: GetFeatureFlagsUseCase
     private let getSpacesAppearanceModeUseCase: GetSpacesAppearanceModeUseCase
     private let setSpacesAppearanceModeUseCase: SetSpacesAppearanceModeUseCase
+    private let getWindowIconOrderUseCase: GetWindowIconOrderUseCase
+    private let setWindowIconOrderUseCase: SetWindowIconOrderUseCase
     private let getGlobalSpacesColorPropertiesUseCase: GetGlobalSpacesColorPropertiesUseCase
     private let setGlobalSpacesColorPropertiesUseCase: SetGlobalSpacesColorPropertiesUseCase
     private let getGlobalSpacesGeometricPropertiesUseCase: GetGlobalSpacesGeometricPropertiesUseCase
@@ -291,6 +303,8 @@ public final class SpacesViewModel: ObservableObject {
         getFeatureFlagsUseCase: GetFeatureFlagsUseCase,
         getSpacesAppearanceModeUseCase: GetSpacesAppearanceModeUseCase,
         setSpacesAppearanceModeUseCase: SetSpacesAppearanceModeUseCase,
+        getWindowIconOrderUseCase: GetWindowIconOrderUseCase,
+        setWindowIconOrderUseCase: SetWindowIconOrderUseCase,
         getGlobalSpacesColorPropertiesUseCase: GetGlobalSpacesColorPropertiesUseCase,
         setGlobalSpacesColorPropertiesUseCase: SetGlobalSpacesColorPropertiesUseCase,
         getGlobalSpacesGeometricPropertiesUseCase: GetGlobalSpacesGeometricPropertiesUseCase,
@@ -350,6 +364,8 @@ public final class SpacesViewModel: ObservableObject {
         self.setGlobalSpacesEffectPropertiesUseCase = setGlobalSpacesEffectPropertiesUseCase
         self.getSpacesAppearanceModeUseCase = getSpacesAppearanceModeUseCase
         self.setSpacesAppearanceModeUseCase = setSpacesAppearanceModeUseCase
+        self.getWindowIconOrderUseCase = getWindowIconOrderUseCase
+        self.setWindowIconOrderUseCase = setWindowIconOrderUseCase
         self.getSpacesColorPropertiesUseCase = getSpacesColorPropertiesUseCase
         self.setSpacesColorPropertiesUseCase = setSpacesColorPropertiesUseCase
         self.getSpacesGeometricPropertiesUseCase = getSpacesGeometricPropertiesUseCase
@@ -395,6 +411,7 @@ public final class SpacesViewModel: ObservableObject {
         isMenuBarVisible = getMenuBarVisibilityUseCase.execute().blockingFirst()
         isSpacesEnabled = getFeatureFlagsUseCase.execute().blockingFirst().enableSpaces
         spacesAppearanceMode = getSpacesAppearanceModeUseCase.execute().blockingFirst()
+        spatialWindowIconOrderEnabled = getWindowIconOrderUseCase.execute().blockingFirst() == .spatial
         globalSpacesColorProperties = getGlobalSpacesColorPropertiesUseCase.execute().blockingFirst()
         globalSpacesGeometricProperties = getGlobalSpacesGeometricPropertiesUseCase.execute().blockingFirst()
         globalSpacesEffectProperties = getGlobalSpacesEffectPropertiesUseCase.execute().blockingFirst()
@@ -551,6 +568,12 @@ public final class SpacesViewModel: ObservableObject {
         getSpacesAppearanceModeUseCase.execute()
             .sink { [weak self] newValue in
                 self?.spacesAppearanceMode = newValue
+            }
+            .store(in: &cancellables)
+
+        getWindowIconOrderUseCase.execute()
+            .sink { [weak self] newValue in
+                self?.spatialWindowIconOrderEnabled = newValue == .spatial
             }
             .store(in: &cancellables)
 
@@ -779,6 +802,7 @@ public final class SpacesViewModel: ObservableObject {
             .execute(value: ConfigurationDefaults.themePresetGeometricProperties)
 
         await setSpacesAppearanceModeUseCase.execute(value: ConfigurationDefaults.spacesAppearanceMode)
+        await setWindowIconOrderUseCase.execute(value: ConfigurationDefaults.windowIconOrder)
         await setShowWindowTitlesUseCase.execute(value: ConfigurationDefaults.showWindowTitles)
         await setShowEmptySpacesUseCase.execute(value: ConfigurationDefaults.showEmptySpaces)
         await setHiddenSpacesUseCase.execute(value: ConfigurationDefaults.hiddenSpaces)

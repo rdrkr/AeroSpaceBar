@@ -37,8 +37,14 @@ public struct Window: VisualContainer {
         ))
     )
 
-    /// The unique identifier for the window.
+    /// The unique identifier assigned by AeroSpace.
     public let id: Int
+
+    /// The native CoreGraphics window identifier, when supplied by AeroSpace.
+    public let nativeID: Int?
+
+    /// The current on-screen bounds, or the last reliable bounds supplied by the data layer.
+    public var frame: WindowFrame?
 
     /// The Window title name
     public var title: String
@@ -70,6 +76,7 @@ public struct Window: VisualContainer {
     /// Coding keys for JSON serialization.
     public enum CodingKeys: String, CodingKey {
         case id = "window-id"
+        case nativeID = "window-id-native"
         case title = "window-title"
         case appName = "app-name"
         case workspace
@@ -81,6 +88,8 @@ public struct Window: VisualContainer {
     /// Creates a window with the specified parameters.
     /// - Parameters:
     ///   - id: The unique identifier for the window
+    ///   - nativeID: The native CoreGraphics window identifier, if available
+    ///   - frame: The current on-screen bounds, if available
     ///   - title: The title of the window
     ///   - appName: The name of the application that owns the window
     ///   - isFocused: Whether the window is currently focused
@@ -91,6 +100,8 @@ public struct Window: VisualContainer {
     ///   - effectProperties: The effect properties for the window container
     public init(
         id: Int,
+        nativeID: Int? = nil,
+        frame: WindowFrame? = nil,
         title: String,
         appName: String?,
         isFocused: Bool = false,
@@ -101,6 +112,8 @@ public struct Window: VisualContainer {
         effectProperties: EffectProperties = ConfigurationDefaults.spaceEffectProperties
     ) {
         self.id = id
+        self.nativeID = nativeID.flatMap { $0 > 0 ? $0 : nil }
+        self.frame = frame
         self.title = title
         self.appName = appName
         self.isFocused = isFocused
@@ -118,6 +131,18 @@ public struct Window: VisualContainer {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
         id = try container.decode(Int.self, forKey: .id)
+        if let value = try? container.decode(Int.self, forKey: .nativeID) {
+            nativeID = value > 0 ? value : nil
+        } else if
+            let value = try? container.decode(String.self, forKey: .nativeID),
+            let parsedValue = Int(value),
+            parsedValue > 0
+        {
+            nativeID = parsedValue
+        } else {
+            nativeID = nil
+        }
+        frame = nil
         title = try container.decode(String.self, forKey: .title)
         appName = try container.decode(String.self, forKey: .appName)
         workspace = try container.decode(String.self, forKey: .workspace)
@@ -141,6 +166,7 @@ public struct Window: VisualContainer {
         var container = encoder.container(keyedBy: CodingKeys.self)
 
         try container.encode(id, forKey: .id)
+        try container.encodeIfPresent(nativeID, forKey: .nativeID)
         try container.encode(title, forKey: .title)
         try container.encode(appName, forKey: .appName)
         try container.encode(workspace, forKey: .workspace)
@@ -156,6 +182,8 @@ public struct Window: VisualContainer {
     /// - Returns: True if the windows are equal (ignoring appIcon)
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.id == rhs.id &&
+            lhs.nativeID == rhs.nativeID &&
+            lhs.frame == rhs.frame &&
             lhs.title == rhs.title &&
             lhs.appName == rhs.appName &&
             lhs.isFocused == rhs.isFocused &&
