@@ -70,18 +70,19 @@ public enum AeroSpaceEvent: Sendable, Equatable {
     /// Whether this event can change the spaces-and-windows model and therefore
     /// warrants refreshing spaces data.
     ///
-    /// Binding and mode changes affect only AeroSpace's input handling, never
-    /// the set of spaces or their windows, so they are ignored.
+    /// `bindingTriggered` is included because bindings can move, swap, or
+    /// re-layout windows within the same workspace without emitting `focusChanged`.
+    /// `modeChanged` affects only AeroSpace's input handling and is ignored.
     public var requiresSpacesRefresh: Bool {
         switch self {
         case .focusChanged,
              .focusedMonitorChanged,
              .focusedWorkspaceChanged,
-             .windowDetected:
+             .windowDetected,
+             .bindingTriggered:
             true
 
-        case .modeChanged,
-             .bindingTriggered:
+        case .modeChanged:
             false
         }
     }

@@ -173,7 +173,8 @@ final class AeroSpaceEventTests: XCTestCase {
             .focusChanged(windowId: 1, workspace: "1"),
             .focusedMonitorChanged(workspace: "1", monitorId: 1),
             .focusedWorkspaceChanged(workspace: "2", previousWorkspace: "1"),
-            .windowDetected(windowId: 1, workspace: "1", appBundleId: nil, appName: nil)
+            .windowDetected(windowId: 1, workspace: "1", appBundleId: nil, appName: nil),
+            .bindingTriggered(mode: "main", binding: "alt-1")
         ]
 
         // Then each requires a refresh
@@ -185,8 +186,7 @@ final class AeroSpaceEventTests: XCTestCase {
     func testInputOnlyEventsDoNotRequireRefresh() {
         // Given events that affect only AeroSpace's input handling
         let events: [AeroSpaceEvent] = [
-            .modeChanged(mode: "main"),
-            .bindingTriggered(mode: "main", binding: "alt-1")
+            .modeChanged(mode: "main")
         ]
 
         // Then neither triggers a refresh
