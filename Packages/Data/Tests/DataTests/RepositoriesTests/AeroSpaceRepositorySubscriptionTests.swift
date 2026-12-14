@@ -20,8 +20,8 @@ final class AeroSpaceRepositorySubscriptionTests: XCTestCase {
     /// A version predating `aerospace subscribe`.
     private static let legacyVersion = "0.20.3-Beta"
 
-    /// Long enough for the 150ms refresh debounce to elapse.
-    private static let debounceWait = Duration.milliseconds(400)
+    /// Long enough for the 50ms refresh debounce to elapse.
+    private static let debounceWait = Duration.milliseconds(200)
 
     private var mockConfigGateway: MockConfigurationGateway?
     private var mockCLIFactory: MockAeroSpaceCLIClientFactory?
@@ -67,8 +67,9 @@ final class AeroSpaceRepositorySubscriptionTests: XCTestCase {
             iconCache: MockIconCache(),
             getAeroSpacePathUseCase: GetAeroSpacePathUseCase(configurationGateway: configGateway),
             getAeroSpaceConfigPathUseCase: GetAeroSpaceConfigPathUseCase(configurationGateway: configGateway),
-            getOptimizedPerformanceEnabledUseCase:
-            GetOptimizedPerformanceEnabledUseCase(configurationGateway: configGateway),
+            getOptimizedPerformanceEnabledUseCase: GetOptimizedPerformanceEnabledUseCase(
+                configurationGateway: configGateway
+            ),
             getSpacesColorPropertiesUseCase: GetSpacesColorPropertiesUseCase(configurationGateway: configGateway),
             getAeroSpaceVersionUseCase: GetAeroSpaceVersionUseCase(configurationGateway: configGateway),
             eventMonitor: eventMonitor,
@@ -167,6 +168,26 @@ final class AeroSpaceRepositorySubscriptionTests: XCTestCase {
         expect(mockCLIFactory.mockClient.callCount(of: "list-workspaces")) > before
     }
 
+    func testBindingTriggeredEventTriggersRefresh() async throws {
+        // Given a running subscription
+        _ = makeRepository(version: Self.modernVersion)
+        try await waitForDebounce()
+
+        guard let mockEventMonitor, let mockCLIFactory else {
+            XCTFail("Dependencies not initialized")
+            return
+        }
+
+        let before = mockCLIFactory.mockClient.callCount(of: "list-workspaces")
+
+        // When a binding-triggered event arrives (e.g. window swap/move within workspace)
+        mockEventMonitor.emit(.event(.bindingTriggered(mode: "main", binding: "alt-1")))
+        try await waitForDebounce()
+
+        // Then spaces are refetched
+        expect(mockCLIFactory.mockClient.callCount(of: "list-workspaces")) > before
+    }
+
     func testInputOnlyEventDoesNotTriggerRefresh() async throws {
         // Given a running subscription
         _ = makeRepository(version: Self.modernVersion)
@@ -179,9 +200,8 @@ final class AeroSpaceRepositorySubscriptionTests: XCTestCase {
 
         let before = mockCLIFactory.mockClient.callCount(of: "list-workspaces")
 
-        // When only binding and mode events arrive, which cannot change the
+        // When only a mode-changed event arrives, which cannot change the
         // spaces model
-        mockEventMonitor.emit(.event(.bindingTriggered(mode: "main", binding: "alt-1")))
         mockEventMonitor.emit(.event(.modeChanged(mode: "main")))
         try await waitForDebounce()
 

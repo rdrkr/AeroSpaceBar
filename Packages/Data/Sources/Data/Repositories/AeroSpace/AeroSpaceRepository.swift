@@ -24,7 +24,7 @@ public final class AeroSpaceRepository: SpacesGateway {
     nonisolated static let updateOnFocusChangedCommand = "updateOnFocusChanged"
 
     /// How long to coalesce a burst of change signals before refreshing.
-    private static let refreshDebounceInterval: Duration = .milliseconds(150)
+    private static let refreshDebounceInterval: Duration = .milliseconds(50)
 
     /// Interval of the safety-net poll used while the event subscription is active.
     ///
@@ -72,6 +72,12 @@ public final class AeroSpaceRepository: SpacesGateway {
 
     /// Checker for running applications.
     private let runningAppChecker: RunningAppCheckerProtocol
+
+    /// Provider for screen-space window frames.
+    private let windowGeometryProvider: WindowGeometryProviderProtocol
+
+    /// In-memory cache preserving clockwise window ordering for off-screen workspaces.
+    private let windowOrderCache = WorkspaceWindowOrderCache()
 
     /// Cached AeroSpace executable path.
     var aeroSpaceExecutable: String
@@ -133,6 +139,10 @@ public final class AeroSpaceRepository: SpacesGateway {
     ///   - getSpacesColorPropertiesUseCase: Use case to get the spaces color properties
     ///   - getAeroSpaceVersionUseCase: Use case to get the running AeroSpace version
     ///   - eventMonitor: Monitor supplying AeroSpace events when subscription is supported
+    ///   - cliFactory: Factory for creating AeroSpace CLI clients
+    ///   - commandExecutor: Executor for generic system commands
+    ///   - runningAppChecker: Checker for running applications
+    ///   - windowGeometryProvider: Provider for screen-space window frames
     public init(
         iconCache: IconCacheProtocol,
         getAeroSpacePathUseCase: GetAeroSpacePathUseCase,
@@ -143,7 +153,8 @@ public final class AeroSpaceRepository: SpacesGateway {
         eventMonitor: AeroSpaceEventMonitorProtocol = AeroSpaceEventMonitor(),
         cliFactory: AeroSpaceCLIClientFactoryProtocol = AeroSpaceCLIClientFactory(),
         commandExecutor: CommandExecutorProtocol = CommandExecutor(),
-        runningAppChecker: RunningAppCheckerProtocol = RunningAppChecker()
+        runningAppChecker: RunningAppCheckerProtocol = RunningAppChecker(),
+        windowGeometryProvider: WindowGeometryProviderProtocol = CoreGraphicsWindowGeometryProvider()
     ) {
         self.iconCache = iconCache
         self.getAeroSpacePathUseCase = getAeroSpacePathUseCase
@@ -155,6 +166,7 @@ public final class AeroSpaceRepository: SpacesGateway {
         self.cliFactory = cliFactory
         self.commandExecutor = commandExecutor
         self.runningAppChecker = runningAppChecker
+        self.windowGeometryProvider = windowGeometryProvider
 
         aeroSpaceExecutable = getAeroSpacePathUseCase.execute().blockingFirst()
         optimizedPerformanceEnabled = getOptimizedPerformanceEnabledUseCase.execute().blockingFirst()
@@ -616,17 +628,24 @@ public final class AeroSpaceRepository: SpacesGateway {
             throw AppError.aeroSpaceNotRunning
         }
 
-        let spaces = try await fetchSpaces(executablePath: executablePath)
-        let windows = try await fetchWindows(executablePath: executablePath)
-        let focusedSpace = try await fetchFocusedSpace(executablePath: executablePath)
-        let focusedWindow = await fetchFocusedWindow(executablePath: executablePath)
+        async let spacesTask = fetchSpaces(executablePath: executablePath)
+        async let windowsTask = fetchWindows(executablePath: executablePath)
+        async let focusedSpaceTask = fetchFocusedSpace(executablePath: executablePath)
+        async let focusedWindowTask = fetchFocusedWindow(executablePath: executablePath)
 
-        return try buildSpacesWithWindows(
+        let spaces = try await spacesTask
+        let windows = try await windowsTask
+        let focusedSpace = try await focusedSpaceTask
+        let focusedWindow = await focusedWindowTask
+        let frames = windowGeometryProvider.frames(for: windows.map(\.id))
+
+        let builtSpaces = try buildSpacesWithWindows(
             spaces: spaces,
             windows: windows,
             focusedSpace: focusedSpace,
             focusedWindow: focusedWindow
         )
+        return await windowOrderCache.orderSpaces(builtSpaces, frames: frames)
     }
 
     /// Builds spaces with their associated windows.
@@ -677,13 +696,7 @@ public final class AeroSpaceRepository: SpacesGateway {
             }
         }
 
-        // Sort windows and filter empty spaces
-        var resultSpaces = Array(spaceDict.values)
-        for index in 0 ..< resultSpaces.count {
-            resultSpaces[index].windows.sort { $0.id < $1.id }
-        }
-
-        return resultSpaces
+        return Array(spaceDict.values)
     }
 
     /// Fetches all spaces from AeroSpace.
